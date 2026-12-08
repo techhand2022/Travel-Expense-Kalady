@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Travel Expense Calculator</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#5f6b7a;--bd:#dde1e7;--ac:#0f6fde;--ac2:#fff;--ok:#0a7a4b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13161a;--card:#1c2026;--tx:#eceff3;--mu:#99a3b0;--bd:#2e353e;--ac:#4a9bff;--ac2:#0b1320;--ok:#4cd694;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#13161a;--card:#1c2026;--tx:#eceff3;--mu:#99a3b0;--bd:#2e353e;--ac:#4a9bff;--ac2:#0b1320;--ok:#4cd694;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 2px}
+p.sub{color:var(--mu);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--mu);margin-bottom:4px}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+button{border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--ac);color:var(--ac2)}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mu)}
+.chk input{width:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.stat{border:1px solid var(--bd);border-radius:10px;padding:12px}
+.stat b{display:block;font-size:12px;color:var(--mu);font-weight:500}
+.stat span{font-size:20px;font-weight:700}
+.stat small{display:block;color:var(--mu)}
+.stat.t span{color:var(--ok)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{font-size:12px;color:var(--mu);font-weight:600}
+td.n,th.n{text-align:right}
+tfoot td{font-weight:700;border-bottom:0}
+.x{background:none;color:var(--mu);padding:2px 8px;font-size:16px}
+.empty{color:var(--mu);text-align:center;padding:18px}
+.msg{font-size:13px;color:var(--mu)}
+</style>
+</head>
+<body>
+<main>
+<h1>Travel Expense Calculator</h1>
+<p class="sub">Employees: Anoopraj and Sumesh. Add visits, and distance, cost and totals update automatically.</p>
+
+<div class="card">
+<h2>Add a visit</h2>
+<div class="grid">
+<div><label for="emp">Employee</label><select id="emp"><option>Anoopraj</option><option>Sumesh</option></select></div>
+<div><label for="date">Date</label><input id="date" type="date"></div>
+<div><label for="from">From</label><input id="from" placeholder="e.g. Angamaly"></div>
+<div><label for="to">Visit place</label><input id="to" placeholder="e.g. Kochi"></div>
+<div><label for="km">Distance (km)</label><input id="km" type="number" min="0" step="0.1" placeholder="0"></div>
+<div><label for="extra">Toll / parking / other (₹)</label><input id="extra" type="number" min="0" step="1" placeholder="0"></div>
+<div><label for="rate">Rate per km (₹)</label><input id="rate" type="number" min="0" step="0.5" value="12"></div>
+</div>
+<div class="row">
+<label class="chk"><input id="rt" type="checkbox"> Round trip (doubles distance)</label>
+<span class="msg" id="prev"></span>
+</div>
+<div class="row">
+<button id="add">Add visit</button>
+<button class="sec" id="clear">Clear all</button>
+</div>
+</div>
+
+<div class="card"><h2>Summary</h2><div class="stats" id="stats"></div></div>
+
+<div class="card">
+<h2>Visits</h2>
+<div class="scroll"><table>
+<thead><tr><th>#</th><th>Employee</th><th>Date</th><th>From</th><th>Visit place</th><th class="n">Distance (km)</th><th class="n">Rate (₹/km)</th><th class="n">Extra (₹)</th><th class="n">Cost (₹)</th><th></th></tr></thead>
+<tbody id="body"></tbody>
+<tfoot id="foot"></tfoot>
+</table></div>
+<div class="row"><button id="xl">Export to Excel</button><span class="msg" id="xmsg"></span></div>
+</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+var EMPS=["Anoopraj","Sumesh"], KEY="travel-trips-v1", trips=[];
+var $=function(i){return document.getElementById(i)};
+function load(){try{var s=localStorage.getItem(KEY);if(s)trips=JSON.parse(s)||[]}catch(e){trips=[]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(trips))}catch(e){}}
+function num(v){var n=parseFloat(v);return isFinite(n)&&n>0?n:0}
+function inr(n){return "₹"+n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function kmf(n){return n.toLocaleString("en-IN",{maximumFractionDigits:1})}
+function cost(t){return t.km*t.rate+t.extra}
+function preview(){
+  var km=num($("km").value)*($("rt").checked?2:1);
+  $("prev").textContent=km?("Distance "+kmf(km)+" km → cost "+inr(km*num($("rate").value)+num($("extra").value))):"";
+}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function render(){
+  var b=$("body"),h="";
+  trips.forEach(function(t,i){
+    h+="<tr><td>"+(i+1)+"</td><td>"+esc(t.emp)+"</td><td>"+esc(t.date||"")+"</td><td>"+esc(t.from)+"</td><td>"+esc(t.to)+"</td><td class='n'>"+kmf(t.km)+"</td><td class='n'>"+t.rate+"</td><td class='n'>"+t.extra+"</td><td class='n'>"+inr(cost(t))+"</td><td><button class='x' data-i='"+i+"' title='Remove'>×</button></td></tr>";
+  });
+  b.innerHTML=h||"<tr><td colspan='10' class='empty'>No visits yet. Add the first one above.</td></tr>";
+  var tk=0,tc=0,per={};
+  EMPS.forEach(function(e){per[e]={km:0,c:0,n:0}});
+  trips.forEach(function(t){tk+=t.km;tc+=cost(t);var p=per[t.emp];if(p){p.km+=t.km;p.c+=cost(t);p.n++}});
+  $("foot").innerHTML=trips.length?"<tr><td colspan='5'>Total</td><td class='n'>"+kmf(tk)+"</td><td></td><td></td><td class='n'>"+inr(tc)+"</td><td></td></tr>":"";
+  var s="";
+  EMPS.forEach(function(e){s+="<div class='stat'><b>"+e+"</b><span>"+kmf(per[e].km)+" km</span><small>"+per[e].n+" visits · "+inr(per[e].c)+"</small></div>"});
+  s+="<div class='stat t'><b>Total (both employees)</b><span>"+kmf(tk)+" km</span><small>"+trips.length+" visits · "+inr(tc)+"</small></div>";
+  $("stats").innerHTML=s;
+}
+$("add").onclick=function(){
+  var to=$("to").value.trim(),from=$("from").value.trim(),km=num($("km").value);
+  if(!to||!km){$("prev").textContent="Enter the visit place and a distance greater than 0.";return}
+  trips.push({emp:$("emp").value,date:$("date").value,from:from,to:to,km:km*($("rt").checked?2:1),rate:num($("rate").value),extra:num($("extra").value)});
+  save();["from","to","km","extra"].forEach(function(i){$(i).value=""});$("rt").checked=false;$("prev").textContent="";render();
+};
+$("clear").onclick=function(){if(trips.length&&confirm("Remove all visits?")){trips=[];save();render()}};
+$("body").onclick=function(e){var i=e.target.getAttribute&&e.target.getAttribute("data-i");if(i!==null&&i!==undefined){trips.splice(+i,1);save();render()}};
+["km","extra","rate","rt"].forEach(function(i){$(i).addEventListener("input",preview)});
+function csv(){
+  var q=function(v){return '"'+String(v).replace(/"/g,'""')+'"'};
+  var r=[["No","Employee","Date","From","Visit place","Distance (km)","Rate (INR/km)","Extra (INR)","Cost (INR)"]];
+  trips.forEach(function(t,i){r.push([i+1,t.emp,t.date,t.from,t.to,t.km,t.rate,t.extra,cost(t)])});
+  return r.map(function(x){return x.map(q).join(",")}).join("\n");
+}
+$("xl").onclick=async function(){
+  if(!trips.length){$("xmsg").textContent="Add at least one visit first.";return}
+  var dl=null;try{dl=await claude.use("downloads")}catch(e){}
+  if(!dl){$("xmsg").textContent="Download is not available in this view. Open the artifact in claude.ai to export.";return}
+  try{
+    var data,name;
+    if(window.XLSX){
+      var rows=[["No","Employee","Date","From","Visit place","Distance (km)","Rate (INR/km)","Extra (INR)","Cost (INR)"]];
+      var tk=0,tc=0;
+      trips.forEach(function(t,i){rows.push([i+1,t.emp,t.date,t.from,t.to,t.km,t.rate,t.extra,cost(t)]);tk+=t.km;tc+=cost(t)});
+      rows.push([]);rows.push(["","","","","TOTAL",tk,"","",tc]);
+      var sm=[["Employee","Visits","Total distance (km)","Total cost (INR)"]];
+      EMPS.forEach(function(e){var v=trips.filter(function(t){return t.emp===e});sm.push([e,v.length,v.reduce(function(a,t){return a+t.km},0),v.reduce(function(a,t){return a+cost(t)},0)])});
+      sm.push(["Both employees",trips.length,tk,tc]);
+      var wb=XLSX.utils.book_new(),w1=XLSX.utils.aoa_to_sheet(rows),w2=XLSX.utils.aoa_to_sheet(sm);
+      w1["!cols"]=[{wch:5},{wch:12},{wch:12},{wch:18},{wch:20},{wch:14},{wch:13},{wch:11},{wch:12}];
+      w2["!cols"]=[{wch:16},{wch:8},{wch:20},{wch:16}];
+      XLSX.utils.book_append_sheet(wb,w1,"Trips");XLSX.utils.book_append_sheet(wb,w2,"Summary");
+      data=XLSX.write(wb,{type:"array",bookType:"xlsx"});name="travel-expenses.xlsx";
+    }else{data=csv();name="travel-expenses.csv"}
+    await dl.save({filename:name,data:data});
+    $("xmsg").textContent="Exported "+name;
+  }catch(e){$("xmsg").textContent=(e&&e.code==="declined")?"Download cancelled.":"Could not export the file."}
+};
+$("date").value=new Date().toISOString().slice(0,10);
+load();render();
+})();
+</script>
+</body>
+</html>
